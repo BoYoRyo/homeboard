@@ -98,7 +98,7 @@ html, body {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   align-items: center;
   gap: clamp(8px, 1.5vw, 16px);
-  padding: 10px clamp(12px, 5vw, var(--px));
+  padding: 12px clamp(12px, 5vw, var(--px));
 }
 
 #garbage-block {
@@ -176,7 +176,7 @@ html, body {
   align-items: center;
   gap: 5px;
   font-size: clamp(12px, 1.8vw, 17px);
-  color: var(--muted);
+  color: var(--fg);
 }
 
 #weather-precip::before {
@@ -201,7 +201,7 @@ html, body {
   flex-direction: column;
   gap: 2px;
   font-size: clamp(14px, 2.2vw, 22px);
-  color: var(--muted);
+  color: var(--fg);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   white-space: nowrap;
@@ -229,6 +229,10 @@ html, body {
   font-size: clamp(10px, 1.4vw, 14px);
   color: var(--muted);
   white-space: nowrap;
+}
+
+.forecast-precip {
+  color: var(--fg);
 }
 
 .forecast-icon {
@@ -259,13 +263,15 @@ html, body {
   grid-template-columns: 5.5em 16px 3.5em minmax(0, 1fr);
   align-items: center;
   column-gap: clamp(7px, 1.5vw, 18px);
-  min-height: clamp(34px, 5vh, 50px);
-  font-size: clamp(14px, 2vw, 21px);
+  min-height: clamp(32px, 4.7vh, 44px);
+  font-size: clamp(13px, 1.7vw, 18px);
   font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 
 .schedule-row.is-today {
   font-weight: 600;
+  color: var(--fg);
 }
 
 .schedule-date,
@@ -286,7 +292,7 @@ html, body {
   bottom: 0;
   left: 50%;
   width: 1px;
-  background: var(--fg);
+  background: var(--border);
 }
 
 .schedule-row:first-child .schedule-marker::before {
@@ -305,13 +311,13 @@ html, body {
   transform: translate(-50%, -50%);
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--fg);
+  border: 1.5px solid currentColor;
   border-radius: 50%;
   background: var(--bg);
 }
 
 .schedule-row.is-today .schedule-marker::after {
-  background: var(--fg);
+  background: currentColor;
 }
 
 .schedule-title {
@@ -348,7 +354,7 @@ html, body {
     --panel-space: clamp(16px, 3vw, 44px);
     height: 100dvh;
     display: grid;
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(0, 0.74fr) minmax(0, 1.26fr);
     gap: var(--panel-space);
     padding: var(--panel-space);
   }
@@ -394,7 +400,14 @@ html, body {
 
   #daily-info {
     margin-top: auto;
-    padding: 0 0 clamp(12px, 2.2vh, 24px);
+    gap: clamp(12px, 2.4vw, 28px);
+    padding: 0 0 clamp(18px, 3.3vh, 34px);
+  }
+
+  #garbage-block {
+    min-height: 56px;
+    gap: 6px;
+    padding-left: clamp(10px, 2vw, 24px);
   }
 
   #weather-icon {
@@ -407,7 +420,11 @@ html, body {
   }
 
   #weather-timeline {
-    padding: 0 2px clamp(16px, 3vh, 32px);
+    padding: 0 2px clamp(24px, 4.5vh, 42px);
+  }
+
+  .forecast-slot {
+    gap: 5px;
   }
 
   .forecast-icon {
@@ -427,8 +444,8 @@ html, body {
   }
 
   .schedule-row {
-    min-height: clamp(38px, 5.8vh, 56px);
-    font-size: clamp(15px, 2.1vw, 24px);
+    min-height: clamp(34px, 5vh, 46px);
+    font-size: clamp(14px, 1.75vw, 19px);
   }
 }
 
