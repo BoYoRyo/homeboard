@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""TimeTree → HomeBoard ローカルプロキシ
+"""HomeBoard ローカル開発サーバー
 
 使い方:
-  ~/.bashrc に以下を追加してから source ~/.bashrc を実行:
-    export TIMETREE_EMAIL="your@email.com"
-    export TIMETREE_PASSWORD="your-password"
-    export TIMETREE_CALENDAR="カレンダー名"
-
-  python3 proxy.py       # localhost:3001 で起動
+  TimeTree の環境変数を設定して python proxy.py を実行。
+  http://localhost:3001/ で HomeBoard を開く。
 
 エンドポイント:
-  GET /events  → 今日の予定を JSON で返す
+  GET /api/events  → 今日の予定を JSON で返す
+  GET /events      → 従来のローカルプロキシ用
 """
 
 import json
+import mimetypes
 import os
 import time
 import uuid
@@ -31,21 +29,13 @@ EMAIL    = os.environ.get('TIMETREE_EMAIL', '')
 PASSWORD = os.environ.get('TIMETREE_PASSWORD', '')
 CAL_NAME = os.environ.get('TIMETREE_CALENDAR', '')
 
-if not all([EMAIL, PASSWORD, CAL_NAME]):
-    raise SystemExit(
-        '環境変数が未設定です。~/.bashrc に以下を追加してください:\n'
-        '  export TIMETREE_EMAIL="your@email.com"\n'
-        '  export TIMETREE_PASSWORD="your-password"\n'
-        '  export TIMETREE_CALENDAR="カレンダー名"\n'
-        'その後: source ~/.bashrc'
-    )
-
 # ── 定数 ──────────────────────────────────────────────────
 
 BASE       = 'https://timetreeapp.com/api/v1'
 UA         = 'web/2.1.0/en'
 CACHE_FILE = Path(__file__).parent / 'session_cache.json'
 PORT       = 3001
+STATIC_FILES = {'/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/script.js': 'script.js'}
 
 # レスポンスの in-memory キャッシュ（5分）
 _cache: dict = {'data': None, 'at': 0}
@@ -117,6 +107,8 @@ def to_datetime(ts):
 
 def fetch_today():
     """今日の予定を取得して {"allday": [...], "timed": [...]} で返す"""
+    if not all([EMAIL, PASSWORD, CAL_NAME]):
+        raise RuntimeError('環境変数 TIMETREE_EMAIL / TIMETREE_PASSWORD / TIMETREE_CALENDAR が未設定です')
     now = time.time()
     if _cache['data'] and now - _cache['at'] < CACHE_TTL:
         return _cache['data']
@@ -167,9 +159,19 @@ def fetch_today():
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path != '/events':
-            self.send_response(404)
+        path = self.path.split('?', 1)[0]
+        if path in STATIC_FILES:
+            file_path = Path(__file__).parent / STATIC_FILES[path]
+            payload = file_path.read_bytes()
+            content_type = mimetypes.guess_type(file_path.name)[0] or 'application/octet-stream'
+            self.send_response(200)
+            self.send_header('Content-Type', f'{content_type}; charset=utf-8')
+            self.send_header('Cache-Control', 'no-store')
             self.end_headers()
+            self.wfile.write(payload)
+            return
+        if path not in ('/events', '/api/events'):
+            self.send_error(404)
             return
         try:
             payload = json.dumps(fetch_today(), ensure_ascii=False).encode()
@@ -190,6 +192,7 @@ class Handler(BaseHTTPRequestHandler):
         pass  # アクセスログは省略
 
 if __name__ == '__main__':
-    print(f'[proxy] http://localhost:{PORT}/events で起動')
-    print(f'[proxy] カレンダー: {CAL_NAME}')
-    HTTPServer(('', PORT), Handler).serve_forever()
+    print(f'[proxy] http://localhost:{PORT}/ で起動')
+    if not all([EMAIL, PASSWORD, CAL_NAME]):
+        print('[proxy] TimeTree の環境変数が未設定です。画面のみ確認できます。')
+    HTTPServer(('127.0.0.1', PORT), Handler).serve_forever()

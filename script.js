@@ -162,8 +162,8 @@ function buildHolidayList() {
 // proxy.py を起動した状態で使用する
 // ===========================
 
-// ローカル(file:// or localhost) → proxy.py、それ以外(Vercel等) → /api/events
-const PROXY_URL = (location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+// Vercel とローカル開発サーバーは同じ API パスを使用する。旧ローカルサーバーも利用可能。
+const PROXY_URL = (location.protocol === 'file:' || ((location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port !== '3001'))
   ? 'http://localhost:3001/events'
   : '/api/events';
 

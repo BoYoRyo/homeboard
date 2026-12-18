@@ -2,4 +2,8 @@
 session_cache.json
 
 # Windows/WSL のゴミファイル
-*.Zone.Identifier
+*Zone.Identifier
+.claude/settings.local.json
+__pycache__/
+.vercel/
+.env*

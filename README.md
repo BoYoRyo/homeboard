@@ -30,40 +30,30 @@
 - 予定: TimeTree 内部 API（非公式・ローカルプロキシ経由）
 - ホスティング: Vercel（静的 + サーバーレス関数）
 
-## ローカルで動かす
+## Windows でローカル開発する
+
+PowerShell を使用する。Git for Windows と Python 3.12 が必要。
+Python の外部ライブラリのインストールは不要。
 
 ### 1. 環境変数を設定
 
-`~/.bashrc` に追記（ファイルには書かない）:
+Windows の「環境変数を編集」でユーザー環境変数に以下の3項目を設定し、PowerShell を開き直す。すでに移行済みの場合は設定不要。
 
-```bash
-export TIMETREE_EMAIL="your@email.com"
-export TIMETREE_PASSWORD="your-password"
-export TIMETREE_CALENDAR="カレンダー名"
+| 変数名 | 値 |
+|-------|----|
+| `TIMETREE_EMAIL` | TimeTree のメールアドレス |
+| `TIMETREE_PASSWORD` | TimeTree のパスワード |
+| `TIMETREE_CALENDAR` | カレンダー名（部分一致） |
+
+### 2. 開発サーバーを起動
+
+```powershell
+py -3 proxy.py
 ```
 
-```bash
-source ~/.bashrc
-```
-
-### 2. プロキシを起動
-
-```bash
-python3 proxy.py
-```
-
-`http://localhost:3001/events` で今日の予定を JSON で返す。
-
-### 3. ページを開く
-
-```bash
-python3 -m http.server 8080
-# → http://localhost:8080 を開く
-```
-
-または VSCode の Live Server 拡張でも可。
-
-> `file://` で直接開くと `localhost:3001` に接続できないブラウザがあるため、ローカルサーバー推奨。
+ブラウザで [http://localhost:3001/](http://localhost:3001/) を開く。
+`/api/events` で TimeTree の今日の予定を取得する。HTML、CSS、JS の変更はブラウザの再読み込みで反映される。
+終了は `Ctrl+C`。TimeTree の設定が未完了でも画面の開発は可能。
 
 ## Vercel へのデプロイ
 
@@ -77,13 +67,18 @@ Vercel ダッシュボード → プロジェクト → **Settings → Environme
 | `TIMETREE_PASSWORD` | TimeTree のパスワード |
 | `TIMETREE_CALENDAR` | カレンダー名（部分一致） |
 
-### 2. デプロイ
+### 2. GitHub 経由でデプロイ
 
-```bash
-vercel deploy
+Vercel のプロジェクト設定で Git リポジトリ `BoYoRyo/homeboard` と Production Branch `main` の接続を確認する。接続済みであれば、Windows から通常の Git 操作でデプロイできる。
+
+```powershell
+git status
+git add <変更したファイル>
+git commit -m "変更内容"
+git push origin main
 ```
 
-`/api/events` のサーバーレス関数が自動で有効になる。
+Vercel の Deployments でビルドの成功を確認する。`/api/events` のサーバーレス関数もデプロイされる。
 
 ### セッション管理
 
