@@ -395,11 +395,12 @@ html, body {
   }
 
   #info-panel {
+    --schedule-row-height: clamp(28px, 4vh, 36px);
     overflow-y: auto;
   }
 
   #daily-info {
-    margin-top: auto;
+    margin-block: auto;
     gap: clamp(12px, 2.4vw, 28px);
     padding: 0 0 clamp(22px, 4vh, 40px);
   }
@@ -436,15 +437,21 @@ html, body {
   }
 
   #schedule-block {
-    flex: 0 1 auto;
+    flex: 0 1 calc(7 * (var(--schedule-row-height) + 2px) + 4px);
+    display: flex;
+    flex-direction: column;
     min-height: 80px;
-    margin-bottom: auto;
     padding: 0 4px 4px;
     overflow-y: auto;
   }
 
+  #schedule-list {
+    flex: 0 0 auto;
+    margin-top: auto;
+  }
+
   .schedule-row {
-    min-height: clamp(28px, 4vh, 36px);
+    min-height: var(--schedule-row-height);
     font-size: clamp(14px, 1.75vw, 19px);
   }
 }
