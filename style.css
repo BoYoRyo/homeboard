@@ -255,8 +255,12 @@ html, body {
 #schedule-block {
   flex: 0 0 auto;
   min-width: 0;
+  padding: 0 clamp(12px, 5vw, var(--px)) 24px;
+}
+
+#schedule-list {
   border-top: 1px solid var(--border);
-  padding: 8px clamp(12px, 5vw, var(--px)) 24px;
+  padding-top: 8px;
 }
 
 .schedule-row {
@@ -442,7 +446,7 @@ html, body {
     display: flex;
     flex-direction: column;
     min-height: 80px;
-    padding: 8px 4px 4px;
+    padding: 0 4px 4px;
     overflow-y: auto;
   }
 
