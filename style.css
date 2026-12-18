@@ -450,3 +450,10 @@ html, body {
     overflow-wrap: anywhere;
   }
 }
+
+/* タッチ端末のブラウザで、上部のツールバーを隠すためのスクロール余白 */
+@media (orientation: landscape) and (min-width: 600px) and (any-pointer: coarse) and (display-mode: browser) {
+  body {
+    padding-top: 80px;
+  }
+}
