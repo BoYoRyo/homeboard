@@ -296,6 +296,7 @@ function forecastPeriods(hourly, date) {
       // 3時間内に雨・雪等が予想されていればアイコンに反映する。
       weather: codes.length ? WMO_WEATHER[Math.max(...codes)] : null,
       probability: probabilities.length ? Math.max(...probabilities) : null,
+      temperature: hourly.temperature_2m?.[indexes[0]],
     };
   });
 }
@@ -326,22 +327,32 @@ function summarizeWeather(codes, fallback) {
   return WMO_WEATHER[mostCommon];
 }
 
+function formatTemperature(value) {
+  return Number.isFinite(value) ? `${Math.round(value)}°` : '--°';
+}
+
 function renderWeatherTimeline(periods = []) {
   const timeline = document.getElementById('weather-timeline');
   timeline.replaceChildren();
 
-  for (let index = 0; index < 8; index++) {
+  for (let index = 2; index < 8; index++) {
     const hour = index * 3;
     const period = periods[index];
     const weather = period?.weather ?? { icon: '--', label: '不明' };
     const probability = Number.isFinite(period?.probability) ? `${period.probability}%` : '--';
+    const temperature = formatTemperature(period?.temperature);
     const slot = document.createElement('div');
     slot.className = 'forecast-slot';
     slot.setAttribute('role', 'listitem');
-    slot.title = `${hour}〜${hour + 3}時 ${weather.label}、降水確率最大${probability}`;
+    slot.title = `${hour}〜${hour + 3}時 ${weather.label}、${hour}時の気温${temperature}、降水確率最大${probability}`;
     slot.setAttribute('aria-label', slot.title);
 
-    for (const [className, value] of [['forecast-time', `${hour}時`], ['forecast-icon', weather.icon], ['forecast-precip', probability]]) {
+    for (const [className, value] of [
+      ['forecast-time', `${hour}時`],
+      ['forecast-icon', weather.icon],
+      ['forecast-temperature', temperature],
+      ['forecast-precip', probability],
+    ]) {
       const span = document.createElement('span');
       span.className = className;
       span.textContent = value;
@@ -352,12 +363,11 @@ function renderWeatherTimeline(periods = []) {
 }
 
 function displayWeather(weather, precip, max, min) {
-  const temperature = value => Number.isFinite(value) ? `${Math.round(value)}°` : '--°';
   document.getElementById('weather-icon').textContent = weather.icon;
   document.getElementById('weather-label').textContent = weather.label;
   document.getElementById('weather-precip').textContent = precip;
-  document.getElementById('weather-max').textContent = `↑${temperature(max)}`;
-  document.getElementById('weather-min').textContent = `↓${temperature(min)}`;
+  document.getElementById('weather-max').textContent = `↑${formatTemperature(max)}`;
+  document.getElementById('weather-min').textContent = `↓${formatTemperature(min)}`;
 }
 
 async function updateWeather() {
@@ -375,7 +385,7 @@ async function updateWeather() {
     const url = 'https://api.open-meteo.com/v1/forecast'
       + `?latitude=${latitude}&longitude=${longitude}`
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
-      + '&hourly=weather_code,precipitation_probability'
+      + '&hourly=weather_code,precipitation_probability,temperature_2m'
       + '&timezone=Asia%2FTokyo&forecast_days=1&models=best_match';
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -390,7 +400,7 @@ async function updateWeather() {
     const fallback = WMO_WEATHER[data.daily.weather_code[today]] ?? { label: '不明', icon: '？' };
     const weather = summarizeWeather(periods.flatMap(period => period.codes), fallback);
     const probabilities = periods.map(period => period.probability).filter(Number.isFinite);
-    const precip = probabilities.length ? `最大${Math.max(...probabilities)}%` : '--';
+    const precip = probabilities.length ? `${Math.max(...probabilities)}%` : '--';
     displayWeather(weather, precip, data.daily.temperature_2m_max[today], data.daily.temperature_2m_min[today]);
     renderWeatherTimeline(periods);
   } catch (e) {

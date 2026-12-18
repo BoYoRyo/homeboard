@@ -172,8 +172,21 @@ html, body {
 }
 
 #weather-precip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: clamp(12px, 1.8vw, 17px);
   color: var(--muted);
+}
+
+#weather-precip::before {
+  content: '';
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 0 65% 65% 65%;
+  background: currentColor;
+  transform: rotate(45deg);
+  flex-shrink: 0;
 }
 
 #weather-vsep {
@@ -197,7 +210,7 @@ html, body {
 #weather-timeline {
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 0 var(--px) clamp(10px, 1.6vh, 16px);
   text-align: center;
 }
@@ -222,6 +235,13 @@ html, body {
   font-size: clamp(20px, 3.4vw, 32px);
   line-height: 1;
   filter: grayscale(1);
+}
+
+.forecast-temperature {
+  font-size: clamp(13px, 1.8vw, 18px);
+  font-weight: 400;
+  color: var(--fg);
+  white-space: nowrap;
 }
 
 /* ===========================
