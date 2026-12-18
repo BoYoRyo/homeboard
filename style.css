@@ -35,6 +35,11 @@ html, body {
   flex-direction: column;
 }
 
+#time-panel,
+#info-panel {
+  display: contents;
+}
+
 /* ===========================
    時計（中央揃え）
 =========================== */
@@ -292,4 +297,117 @@ html, body {
 
 .timed-title {
   color: var(--fg);
+}
+
+/* ===========================
+   横画面（タブレット）
+=========================== */
+
+@media (orientation: landscape) and (min-width: 600px) {
+  #app {
+    --panel-space: clamp(16px, 3vw, 44px);
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: var(--panel-space);
+    padding: var(--panel-space);
+  }
+
+  #time-panel,
+  #info-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  #time-panel {
+    justify-content: center;
+    padding-right: var(--panel-space);
+    border-right: 1px solid var(--border);
+  }
+
+  #clock-block {
+    flex: 0 0 auto;
+  }
+
+  #clock-h,
+  #clock-m {
+    font-size: clamp(56px, min(21vw, 39vh), 340px);
+  }
+
+  #date-block {
+    margin-top: clamp(12px, 3vh, 28px);
+  }
+
+  #date-display {
+    font-size: clamp(20px, 3.6vw, 48px);
+  }
+
+  #info-panel {
+    overflow-y: auto;
+  }
+
+  #weather-block {
+    margin-top: auto;
+    padding: 0 0 clamp(16px, 3vh, 32px);
+    gap: clamp(12px, 2vw, 32px);
+  }
+
+  #weather-icon {
+    font-size: clamp(36px, 5vw, 64px);
+  }
+
+  #weather-left,
+  #weather-desc {
+    min-width: 0;
+  }
+
+  #weather-label {
+    overflow-wrap: anywhere;
+  }
+
+  #calendar-block {
+    padding: 0 2px clamp(8px, 1.5vh, 16px);
+  }
+
+  #cal-grid {
+    grid-template-rows: auto repeat(6, clamp(24px, 6.2vh, 58px));
+    gap: 2px 0;
+  }
+
+  .day {
+    font-size: clamp(14px, 2.3vw, 26px);
+  }
+
+  #cal-holiday-list {
+    max-height: none;
+  }
+
+  #schedule-block {
+    margin-bottom: auto;
+    padding: 10px 2px 0;
+  }
+
+  #allday-list,
+  #timed-list {
+    min-width: 0;
+  }
+
+  #allday-list {
+    padding-right: 0;
+  }
+
+  #schedule-divider {
+    margin: 0 clamp(8px, 1vw, 18px);
+  }
+
+  .timed-item {
+    gap: clamp(8px, 1vw, 16px);
+  }
+
+  .timed-title,
+  .allday-item {
+    overflow-wrap: anywhere;
+  }
 }
