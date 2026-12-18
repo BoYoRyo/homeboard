@@ -26,10 +26,6 @@ function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-function holidayKey(y, m, d) {
-  return `${y}-${pad(m)}-${pad(d)}`;
-}
-
 // ===========================
 // 時計（時・分を縦表示）
 // ===========================
@@ -39,8 +35,13 @@ function updateClock() {
   document.getElementById('clock-h').textContent = pad(now.getHours());
   document.getElementById('clock-m').textContent = pad(now.getMinutes());
   updateGarbage(now);
-  if (weatherDate && weatherDate !== weatherDateTime(now).slice(0, 10)) {
+  const date = jstDateTime(now).slice(0, 10);
+  if (weatherDate && weatherDate !== date) {
     updateWeather();
+  }
+  if (scheduleDate && scheduleDate !== date) {
+    updateDate();
+    buildSchedule();
   }
 }
 
@@ -82,109 +83,6 @@ function updateGarbage(now = new Date()) {
 }
 
 // ===========================
-// カレンダー
-// ===========================
-
-const MONTHS_JP = ['1月','2月','3月','4月','5月','6月',
-                   '7月','8月','9月','10月','11月','12月'];
-
-function buildCalendar() {
-  const now    = new Date();
-  const y      = now.getFullYear();
-  const mo     = now.getMonth();
-  const today  = now.getDate();
-
-  document.getElementById('cal-year-month').textContent = `${y}年 ${MONTHS_JP[mo]}`;
-
-  const grid = document.getElementById('cal-grid');
-  grid.innerHTML = '';
-
-  DAYS_JP.forEach(d => {
-    const el = document.createElement('div');
-    el.className = 'dow';
-    el.textContent = d;
-    grid.appendChild(el);
-  });
-
-  const firstDow    = new Date(y, mo, 1).getDay();
-  const daysInMonth = new Date(y, mo + 1, 0).getDate();
-  const prevLastDay = new Date(y, mo, 0).getDate();
-
-  for (let i = 0; i < 42; i++) {
-    const el  = document.createElement('div');
-    const dow = i % 7;
-
-    if (i < firstDow) {
-      const d      = prevLastDay - firstDow + 1 + i;
-      const prevY  = mo === 0 ? y - 1 : y;
-      const prevMo = mo === 0 ? 12 : mo;
-      const key       = holidayKey(prevY, prevMo, d);
-      const isHoliday = !!HOLIDAYS[key];
-      const isWeekend = dow === 0 || dow === 6;
-      const classes   = ['day', 'other-month'];
-      if (isHoliday)      classes.push('holiday');
-      else if (isWeekend) classes.push('weekend');
-      el.className   = classes.join(' ');
-      el.textContent = d;
-    } else if (i < firstDow + daysInMonth) {
-      const d         = i - firstDow + 1;
-      const key       = holidayKey(y, mo + 1, d);
-      const isHoliday = !!HOLIDAYS[key];
-      const isWeekend = dow === 0 || dow === 6;
-      const isToday   = d === today;
-      const classes = ['day'];
-      if (isToday)        classes.push('today');
-      if (isHoliday)      classes.push('holiday');
-      else if (isWeekend) classes.push('weekend');
-      el.className   = classes.join(' ');
-      el.textContent = d;
-    } else {
-      const d      = i - firstDow - daysInMonth + 1;
-      const nextY  = mo === 11 ? y + 1 : y;
-      const nextMo = mo === 11 ? 1 : mo + 2;
-      const key       = holidayKey(nextY, nextMo, d);
-      const isHoliday = !!HOLIDAYS[key];
-      const isWeekend = dow === 0 || dow === 6;
-      const classes   = ['day', 'other-month'];
-      if (isHoliday)      classes.push('holiday');
-      else if (isWeekend) classes.push('weekend');
-      el.className   = classes.join(' ');
-      el.textContent = d;
-    }
-
-    grid.appendChild(el);
-  }
-
-  buildHolidayList();
-}
-
-// ===========================
-// 今月の祝日リスト
-// ===========================
-
-function buildHolidayList() {
-  const now      = new Date();
-  const y        = now.getFullYear();
-  const mo       = now.getMonth() + 1;
-  const monthStr = `${y}-${pad(mo)}`;
-
-  const list = document.getElementById('cal-holiday-list');
-  list.innerHTML = '';
-
-  const entries = Object.entries(HOLIDAYS)
-    .filter(([key]) => key.startsWith(monthStr))
-    .sort(([a], [b]) => a.localeCompare(b));
-
-  entries.forEach(([key, name]) => {
-    const d  = parseInt(key.split('-')[2]);
-    const el = document.createElement('span');
-    el.className   = 'holiday-chip';
-    el.textContent = `${d}日 ${name}`;
-    list.appendChild(el);
-  });
-}
-
-// ===========================
 // 予定（TimeTree プロキシ連携）
 // proxy.py を起動した状態で使用する
 // ===========================
@@ -194,49 +92,79 @@ const PROXY_URL = (location.protocol === 'file:' || ((location.hostname === 'loc
   ? 'http://localhost:3001/events'
   : '/api/events';
 
-function renderSchedule(allday, timed) {
-  const now = new Date();
-  const key = holidayKey(now.getFullYear(), now.getMonth() + 1, now.getDate());
+let scheduleDate = '';
+let scheduleEvents = [];
+let scheduleRequest = 0;
 
-  const alldayList = document.getElementById('allday-list');
-  alldayList.innerHTML = '';
+function renderSchedule(events, message = '') {
+  const today = jstDateTime().slice(0, 10);
+  const firstDate = Date.parse(`${today}T00:00:00Z`);
+  const dates = Array.from({ length: 7 }, (_, index) => new Date(firstDate + index * 86400000).toISOString().slice(0, 10));
+  const rows = events.filter(event => dates.includes(event.date));
 
-  if (HOLIDAYS[key]) {
-    const el = document.createElement('div');
-    el.className   = 'allday-item';
-    el.textContent = HOLIDAYS[key];
-    alldayList.appendChild(el);
+  for (const date of dates) {
+    if (HOLIDAYS[date]) {
+      rows.push({ date, time: '終日', title: HOLIDAYS[date], all_day: true });
+    }
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date)
+    || Number(b.all_day) - Number(a.all_day)
+    || Number(b.time === '継続中') - Number(a.time === '継続中')
+    || a.time.localeCompare(b.time));
+
+  const list = document.getElementById('schedule-list');
+  list.replaceChildren();
+  for (const event of rows) {
+    const date = new Date(`${event.date}T00:00:00Z`);
+    const label = `${date.getUTCMonth() + 1}/${date.getUTCDate()} (${DAYS_JP[date.getUTCDay()]})`;
+    const row = document.createElement('div');
+    row.className = event.date === today ? 'schedule-row is-today' : 'schedule-row';
+    row.setAttribute('role', 'listitem');
+
+    for (const [className, value] of [
+      ['schedule-date', label],
+      ['schedule-marker', ''],
+      ['schedule-time', event.time],
+      ['schedule-title', event.title],
+    ]) {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = value;
+      if (className === 'schedule-marker') span.setAttribute('aria-hidden', 'true');
+      row.appendChild(span);
+    }
+    list.appendChild(row);
   }
 
-  allday.forEach(text => {
-    const el = document.createElement('div');
-    el.className   = 'allday-item';
-    el.textContent = text;
-    alldayList.appendChild(el);
-  });
-
-  const timedList = document.getElementById('timed-list');
-  timedList.innerHTML = '';
-  timed.forEach(item => {
-    const el = document.createElement('div');
-    el.className = 'timed-item';
-    el.innerHTML = `<span class="timed-time">${item.time}</span><span class="timed-title">${item.title}</span>`;
-    timedList.appendChild(el);
-  });
+  const status = document.getElementById('schedule-status');
+  status.textContent = message || (rows.length ? '' : '今後7日間の予定はありません');
+  status.hidden = !status.textContent;
 }
 
 async function buildSchedule() {
-  renderSchedule([], []);  // 祝日のみ即時表示
+  const date = jstDateTime().slice(0, 10);
+  const request = ++scheduleRequest;
+  if (scheduleDate !== date) {
+    scheduleDate = date;
+    scheduleEvents = [];
+    renderSchedule(scheduleEvents, '予定を読み込み中');
+  }
+
   try {
-    const res = await fetch(PROXY_URL);
+    const res = await fetch(PROXY_URL, { cache: 'no-store' });
     if (!res.ok) {
-      console.warn('TimeTree API エラー:', res.status, await res.text());
-      return;
+      throw new Error(`HTTP ${res.status}`);
     }
     const data = await res.json();
-    renderSchedule(data.allday || [], data.timed || []);
+    if (request !== scheduleRequest || jstDateTime().slice(0, 10) !== date) return;
+    if (data.date !== date || !Array.isArray(data.events)) throw new Error('7日間の予定データがありません');
+    scheduleEvents = data.events;
+    renderSchedule(scheduleEvents);
   } catch (e) {
     console.warn('TimeTree プロキシ未接続:', e);
+    if (request === scheduleRequest && jstDateTime().slice(0, 10) === date) {
+      renderSchedule(scheduleEvents, '予定を取得できません');
+    }
   }
 }
 
@@ -279,7 +207,7 @@ const WMO_WEATHER = {
 
 let weatherDate = '';
 
-function weatherDateTime(now = new Date()) {
+function jstDateTime(now = new Date()) {
   // 日本標準時の日付・時間に揃える。
   return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString();
 }
@@ -371,7 +299,7 @@ function displayWeather(weather, precip, max, min) {
 }
 
 async function updateWeather() {
-  const timestamp = weatherDateTime();
+  const timestamp = jstDateTime();
   const date = timestamp.slice(0, 10);
 
   if (weatherDate !== date) {
@@ -391,7 +319,7 @@ async function updateWeather() {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     // 日付が変わってから到着した前日のレスポンスは表示しない。
-    const currentTime = weatherDateTime();
+    const currentTime = jstDateTime();
     if (currentTime.slice(0, 10) !== date) return;
     const today = data.daily.time.indexOf(date);
     if (today === -1) throw new Error('今日の天気予報がありません');
@@ -424,20 +352,18 @@ async function init() {
 
   updateClock();
   updateDate();
-  buildCalendar();
   await buildSchedule();
   await updateWeather();
 
   // 1秒ごとに時計更新（秒は非表示だが正確な分変わりのため）
   setInterval(updateClock, 1000);
 
-  // 毎時0分にカレンダー・日付・予定を再構築（日付またぎ対応）
+  // 毎時0分に祝日・予定を更新（日付またぎ対応）
   setInterval(() => {
     const t = new Date();
     if (t.getMinutes() === 0) {
       updateDate();
-      fetchHolidays(t.getFullYear()).then(buildCalendar);
-      buildSchedule();
+      Promise.all([fetchHolidays(t.getFullYear()), fetchHolidays(t.getFullYear() + 1)]).then(buildSchedule);
     }
   }, 60 * 1000);
 

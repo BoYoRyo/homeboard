@@ -6,7 +6,7 @@
   http://localhost:3001/ で HomeBoard を開く。
 
 エンドポイント:
-  GET /api/events  → 今日の予定を JSON で返す
+  GET /api/events  → 今日から7日間の予定を JSON で返す
   GET /events      → 従来のローカルプロキシ用
 """
 
@@ -18,10 +18,10 @@ import uuid
 import urllib.request
 import urllib.error
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from datetime import datetime, date, timezone, timedelta
+from datetime import datetime, date
 from pathlib import Path
+from api.events import JST, format_schedule
 
-JST = timezone(timedelta(hours=9))
 mimetypes.add_type('font/woff2', '.woff2')
 
 # ── 環境変数から読み込み（ファイルには保存しない）─────────
@@ -107,18 +107,13 @@ def get_session():
 
 # ── 予定取得 ──────────────────────────────────────────────
 
-def to_datetime(ts):
-    """タイムスタンプ（秒 or ミリ秒）を JST datetime に変換"""
-    if ts > 1e11:  # ミリ秒
-        ts /= 1000
-    return datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(JST)
-
-def fetch_today():
-    """今日の予定を取得して {"allday": [...], "timed": [...]} で返す"""
+def fetch_schedule():
+    """今日から7日間の予定を取得する。"""
     if not all([EMAIL, PASSWORD, CAL_NAME]):
         raise RuntimeError('環境変数 TIMETREE_EMAIL / TIMETREE_PASSWORD / TIMETREE_CALENDAR が未設定です')
     now = time.time()
-    if _cache['data'] and now - _cache['at'] < CACHE_TTL:
+    today = datetime.now(tz=JST).date()
+    if _cache['data'] and _cache['data']['date'] == today.isoformat() and now - _cache['at'] < CACHE_TTL:
         return _cache['data']
 
     sid = get_session()
@@ -140,24 +135,7 @@ def fetch_today():
     events = events_data.get('events', [])
     print(f'[proxy] 取得イベント数: {len(events)}')
 
-    today_str = datetime.now(tz=JST).date().isoformat()
-    allday, timed = [], []
-
-    for ev in events:
-        raw = ev.get('start_at', 0)
-        if not raw:
-            continue
-        dt = to_datetime(raw)
-        if dt.date().isoformat() != today_str:
-            continue
-        title = ev.get('title') or '(無題)'
-        if ev.get('all_day'):
-            allday.append(title)
-        else:
-            timed.append({'time': dt.strftime('%H:%M'), 'title': title})
-
-    timed.sort(key=lambda x: x['time'])
-    result = {'allday': allday, 'timed': timed}
+    result = format_schedule(events, today)
 
     _cache['data'] = result
     _cache['at']   = now
@@ -184,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         try:
-            payload = json.dumps(fetch_today(), ensure_ascii=False).encode()
+            payload = json.dumps(fetch_schedule(), ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Access-Control-Allow-Origin', '*')

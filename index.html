@@ -53,21 +53,11 @@
       <!-- 今日の3時間ごとの天気予報 -->
       <div id="weather-timeline" role="list" aria-label="今日の6時から21時までの3時間ごとの天気予報"></div>
 
-      <!-- 月間カレンダー -->
-      <div id="calendar-block">
-        <div id="cal-header">
-          <span id="cal-year-month"></span>
-        </div>
-        <div id="cal-grid"></div>
-        <div id="cal-holiday-list"></div>
-      </div>
-
-      <!-- 予定 -->
-      <div id="schedule-block">
-        <div id="allday-list"></div>
-        <div id="schedule-divider"></div>
-        <div id="timed-list"></div>
-      </div>
+      <!-- 今日から7日間の予定 -->
+      <section id="schedule-block" aria-label="今日から7日間の予定">
+        <div id="schedule-list" role="list"></div>
+        <p id="schedule-status" role="status">予定を読み込み中</p>
+      </section>
     </div>
 
   </div>

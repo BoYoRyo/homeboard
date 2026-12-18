@@ -1,4 +1,4 @@
-"""Vercel サーバーレス関数 — TimeTree 今日の予定を返す
+"""Vercel サーバーレス関数 — TimeTree 今日から7日間の予定を返す
 
 セッションは /tmp に日付付きでキャッシュ。
 日付が変わった最初のリクエスト（＝ 0時の buildSchedule）で自動再ログイン。
@@ -86,7 +86,45 @@ def to_dt(ts):
         ts /= 1000
     return datetime.fromtimestamp(ts, tz=timezone.utc).astimezone(JST)
 
-def fetch_today():
+def format_schedule(events, today=None):
+    """日本時間の今日から7日分を時系列に整形する。"""
+    today = today or datetime.now(tz=JST).date()
+    end = today + timedelta(days=7)
+    rows = []
+    allday, timed = [], []
+
+    for ev in events:
+        raw = ev.get('start_at')
+        if not raw:
+            continue
+        start = to_dt(raw)
+        event_date = start.date()
+        if event_date >= end:
+            continue
+        all_day = bool(ev.get('all_day'))
+        if event_date < today:
+            raw_end = ev.get('end_at')
+            if not raw_end or to_dt(raw_end) <= datetime.combine(today, datetime.min.time(), tzinfo=JST):
+                continue
+            event_date = today
+
+        title = ev.get('title') or '(無題)'
+        event_time = '終日' if all_day else ('継続中' if start.date() < today else start.strftime('%H:%M'))
+        rows.append({'date': event_date.isoformat(), 'time': event_time, 'title': title, 'all_day': all_day})
+
+        # 従来の当日分レスポンスも提供する。
+        if start.date() == today:
+            if all_day:
+                allday.append(title)
+            else:
+                timed.append({'time': event_time, 'title': title})
+
+    rows.sort(key=lambda row: (row['date'], not row['all_day'], row['time'] != '継続中', row['time']))
+    timed.sort(key=lambda item: item['time'])
+    return {'date': today.isoformat(), 'events': rows, 'allday': allday, 'timed': timed}
+
+
+def fetch_schedule():
     if not all([EMAIL, PASSWORD, CAL_NAME]):
         raise RuntimeError('環境変数 TIMETREE_EMAIL / PASSWORD / CALENDAR が未設定です')
 
@@ -104,30 +142,14 @@ def fetch_today():
     events_data, _ = api(f'/calendar/{cal_id}/events/sync?since=0', session_id=sid)
     events = events_data.get('events', [])
 
-    today_str = datetime.now(tz=JST).date().isoformat()
-    allday, timed = [], []
-    for ev in events:
-        raw = ev.get('start_at', 0)
-        if not raw:
-            continue
-        dt = to_dt(raw)
-        if dt.date().isoformat() != today_str:
-            continue
-        title = ev.get('title') or '(無題)'
-        if ev.get('all_day'):
-            allday.append(title)
-        else:
-            timed.append({'time': dt.strftime('%H:%M'), 'title': title})
-
-    timed.sort(key=lambda x: x['time'])
-    return {'allday': allday, 'timed': timed}
+    return format_schedule(events)
 
 # ── Vercel ハンドラ ────────────────────────────────────────
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
-            payload = json.dumps(fetch_today(), ensure_ascii=False).encode()
+            payload = json.dumps(fetch_schedule(), ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
             self.send_header('Access-Control-Allow-Origin', '*')
