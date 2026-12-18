@@ -95,6 +95,7 @@ const PROXY_URL = (location.protocol === 'file:' || ((location.hostname === 'loc
 let scheduleDate = '';
 let scheduleEvents = [];
 let scheduleRequest = 0;
+let scheduleLoading = false;
 
 function renderSchedule(events, message = '') {
   const today = jstDateTime().slice(0, 10);
@@ -143,7 +144,9 @@ function renderSchedule(events, message = '') {
 
 async function buildSchedule() {
   const date = jstDateTime().slice(0, 10);
+  if (scheduleLoading && scheduleDate === date) return;
   const request = ++scheduleRequest;
+  scheduleLoading = true;
   if (scheduleDate !== date) {
     scheduleDate = date;
     scheduleEvents = [];
@@ -165,6 +168,8 @@ async function buildSchedule() {
     if (request === scheduleRequest && jstDateTime().slice(0, 10) === date) {
       renderSchedule(scheduleEvents, '予定を取得できません');
     }
+  } finally {
+    if (request === scheduleRequest) scheduleLoading = false;
   }
 }
 
@@ -358,12 +363,13 @@ async function init() {
   // 1秒ごとに時計更新（秒は非表示だが正確な分変わりのため）
   setInterval(updateClock, 1000);
 
-  // 毎時0分に祝日・予定を更新（日付またぎ対応）
+  // 毎時0分に祝日を更新（予定は30分間隔と日付変更時に更新）
   setInterval(() => {
     const t = new Date();
     if (t.getMinutes() === 0) {
       updateDate();
-      Promise.all([fetchHolidays(t.getFullYear()), fetchHolidays(t.getFullYear() + 1)]).then(buildSchedule);
+      fetchHolidays(t.getFullYear());
+      fetchHolidays(t.getFullYear() + 1);
     }
   }, 60 * 1000);
 

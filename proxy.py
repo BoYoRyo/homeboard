@@ -14,13 +14,10 @@ import json
 import mimetypes
 import os
 import time
-import uuid
-import urllib.request
-import urllib.error
 from http.server import HTTPServer, BaseHTTPRequestHandler
-from datetime import datetime, date
+from datetime import datetime
 from pathlib import Path
-from api.events import JST, format_schedule
+from api.events import JST, fetch_schedule as fetch_timetree_schedule
 
 mimetypes.add_type('font/woff2', '.woff2')
 
@@ -32,8 +29,6 @@ CAL_NAME = os.environ.get('TIMETREE_CALENDAR', '')
 
 # ── 定数 ──────────────────────────────────────────────────
 
-BASE       = 'https://timetreeapp.com/api/v1'
-UA         = 'web/2.1.0/en'
 CACHE_FILE = Path(__file__).parent / 'session_cache.json'
 PORT       = 3001
 STATIC_FILES = {
@@ -49,62 +44,6 @@ STATIC_FILES = {
 _cache: dict = {'data': None, 'at': 0}
 CACHE_TTL = 5 * 60
 
-# ── API ヘルパー ───────────────────────────────────────────
-
-def api(path, method='GET', body=None, session_id=None):
-    req = urllib.request.Request(f'{BASE}{path}', method=method)
-    req.add_header('Content-Type', 'application/json')
-    req.add_header('X-Timetreea', UA)
-    if session_id:
-        req.add_header('Cookie', f'_session_id={session_id}')
-    if body:
-        req.data = json.dumps(body).encode()
-
-    with urllib.request.urlopen(req, timeout=10) as res:
-        cookies = {}
-        for h in (res.headers.get_all('Set-Cookie') or []):
-            if '_session_id=' in h:
-                cookies['_session_id'] = h.split('_session_id=')[1].split(';')[0]
-        return json.loads(res.read()), cookies
-
-# ── 認証 & セッションキャッシュ ──────────────────────────
-
-def login():
-    print('[proxy] TimeTree にログイン中...')
-    _, ck = api('/auth/email/signin', 'PUT', {
-        'uid': EMAIL,
-        'password': PASSWORD,
-        'uuid': uuid.uuid4().hex,
-    })
-    sid = ck.get('_session_id', '')
-    if not sid:
-        raise RuntimeError('ログイン失敗: セッションIDが取得できません。メールとパスワードを確認してください')
-    CACHE_FILE.write_text(json.dumps({
-        'session_id': sid,
-        'date': date.today().isoformat(),
-    }))
-    print('[proxy] ログイン成功')
-    return sid
-
-def get_session():
-    today = date.today().isoformat()
-    if CACHE_FILE.exists():
-        try:
-            cached = json.loads(CACHE_FILE.read_text())
-            # 同じ日のセッションがあれば使い回す
-            if cached.get('date') == today:
-                sid = cached.get('session_id', '')
-                try:
-                    api('/calendars?since=0', session_id=sid)
-                    return sid
-                except urllib.error.HTTPError as e:
-                    if e.code not in (401, 403):
-                        raise
-        except Exception:
-            pass
-    # 日付が変わった or セッション切れ → 再ログイン
-    return login()
-
 # ── 予定取得 ──────────────────────────────────────────────
 
 def fetch_schedule():
@@ -116,26 +55,7 @@ def fetch_schedule():
     if _cache['data'] and _cache['data']['date'] == today.isoformat() and now - _cache['at'] < CACHE_TTL:
         return _cache['data']
 
-    sid = get_session()
-
-    # カレンダー一覧
-    data, _ = api('/calendars?since=0', session_id=sid)
-    calendars = data.get('calendars', [])
-
-    target = next((c for c in calendars if CAL_NAME in c.get('name', '')), None)
-    if not target:
-        names = [c.get('name', '') for c in calendars]
-        raise RuntimeError(f'カレンダー "{CAL_NAME}" が見つかりません。利用可能: {names}')
-
-    cal_id = target.get('id') or target.get('uuid') or target.get('token')
-    print(f'[proxy] カレンダー: {target.get("name")} (id={cal_id})')
-
-    # 予定取得（since=0 で全件、件数が多い場合は要調整）
-    events_data, _ = api(f'/calendar/{cal_id}/events/sync?since=0', session_id=sid)
-    events = events_data.get('events', [])
-    print(f'[proxy] 取得イベント数: {len(events)}')
-
-    result = format_schedule(events, today)
+    result = fetch_timetree_schedule(CACHE_FILE)
 
     _cache['data'] = result
     _cache['at']   = now

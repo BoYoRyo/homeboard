@@ -74,6 +74,8 @@ Vercel ダッシュボード → プロジェクト → **Settings → Environme
 | `TIMETREE_PASSWORD` | TimeTree のパスワード |
 | `TIMETREE_CALENDAR` | カレンダー名（部分一致） |
 
+Vercel 本番環境では、Upstash Redis 連携が設定する `KV_REST_API_URL` と `KV_REST_API_TOKEN`、および `TIMETREE_SESSION_KEY`（Fernet 暗号化キー）も必要。
+
 ### 2. GitHub 経由でデプロイ
 
 Vercel のプロジェクト設定で Git リポジトリ `BoYoRyo/homeboard` と Production Branch `main` の接続を確認する。接続済みであれば、Windows から通常の Git 操作でデプロイできる。
@@ -89,11 +91,11 @@ Vercel の Deployments でビルドの成功を確認する。`/api/events` の�
 
 ### セッション管理
 
-TimeTree へのログインは **1 日 1 回**（日付ベースでキャッシュ）。
+TimeTree の認証セッションは期限切れまで再利用する。
 - ローカル: `session_cache.json`（gitignore 済み）
-- Vercel: `/tmp/timetree_session.json`（関数コンテナ内）
+- Vercel: Upstash Redis の無料プランに暗号化して保存。複数の関数インスタンスで同時ログインしないよう共有ロックを使用する。
 
-毎日 0 時に `buildSchedule()` が呼ばれ、その最初のリクエストで再ログインする。
+予定は30分ごと、および日付変更時に更新する。保存先が一時的に利用できない場合や、通信障害が発生した場合は再ログインを繰り返さず次回の更新を待つ。
 
 ## デザイン方針
 

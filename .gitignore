@@ -1,5 +1,6 @@
 # セッションキャッシュ（認証トークン）
 session_cache.json
+session_cache.json.tmp
 
 # Windows/WSL のゴミファイル
 *Zone.Identifier
