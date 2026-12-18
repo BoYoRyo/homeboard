@@ -284,13 +284,71 @@ function weatherDateTime(now = new Date()) {
   return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString();
 }
 
-function currentPrecip(hourly, date, hour) {
-  const startHour = Math.floor(hour / 6) * 6;
-  const start = hourly.time.indexOf(`${date}T${pad(startHour)}:00`);
-  if (start === -1) return '--';
+function forecastPeriods(hourly, date) {
+  return Array.from({ length: 8 }, (_, index) => {
+    const hour = index * 3;
+    const indexes = [0, 1, 2].map(offset => hourly.time.indexOf(`${date}T${pad(hour + offset)}:00`));
+    const codes = indexes.map(i => hourly.weather_code[i]).filter(code => Number.isInteger(code) && WMO_WEATHER[code]);
+    const probabilities = indexes.map(i => hourly.precipitation_probability[i]).filter(Number.isFinite);
+    return {
+      hour,
+      codes,
+      // 3時間内に雨・雪等が予想されていればアイコンに反映する。
+      weather: codes.length ? WMO_WEATHER[Math.max(...codes)] : null,
+      probability: probabilities.length ? Math.max(...probabilities) : null,
+    };
+  });
+}
 
-  const values = hourly.precipitation_probability.slice(start, start + 6).filter(Number.isFinite);
-  return values.length ? `${Math.max(...values)}%` : '--';
+function summarizeWeather(codes, fallback) {
+  if (!codes.length) return fallback;
+
+  const sunny = codes.filter(code => code <= 2).length;
+  const cloudy = codes.filter(code => code >= 3 && code < 51).length;
+  const wet = codes.filter(code => code >= 51);
+
+  if (wet.length) {
+    const severe = WMO_WEATHER[Math.max(...wet)];
+    if (wet.length >= Math.max(sunny, cloudy)) return severe;
+    const primary = sunny >= cloudy ? '晴れ' : '曇り';
+    const wetLabel = severe.icon === '❄︎' ? '雪' : severe.icon === '⚡︎' ? '雷雨' : '雨';
+    return { icon: severe.icon, label: `${primary}・${wetLabel}` };
+  }
+
+  if (sunny && (cloudy || codes.includes(2))) {
+    return { icon: '⛅︎', label: sunny >= cloudy ? '晴れ時々曇り' : '曇り時々晴れ' };
+  }
+
+  // 晴天・曇天のみの日は、最も長く続く天気を表示する。
+  const counts = new Map();
+  for (const code of codes) counts.set(code, (counts.get(code) || 0) + 1);
+  const [mostCommon] = [...counts].sort((a, b) => b[1] - a[1])[0];
+  return WMO_WEATHER[mostCommon];
+}
+
+function renderWeatherTimeline(periods = []) {
+  const timeline = document.getElementById('weather-timeline');
+  timeline.replaceChildren();
+
+  for (let index = 0; index < 8; index++) {
+    const hour = index * 3;
+    const period = periods[index];
+    const weather = period?.weather ?? { icon: '--', label: '不明' };
+    const probability = Number.isFinite(period?.probability) ? `${period.probability}%` : '--';
+    const slot = document.createElement('div');
+    slot.className = 'forecast-slot';
+    slot.setAttribute('role', 'listitem');
+    slot.title = `${hour}〜${hour + 3}時 ${weather.label}、降水確率最大${probability}`;
+    slot.setAttribute('aria-label', slot.title);
+
+    for (const [className, value] of [['forecast-time', `${hour}時`], ['forecast-icon', weather.icon], ['forecast-precip', probability]]) {
+      const span = document.createElement('span');
+      span.className = className;
+      span.textContent = value;
+      slot.appendChild(span);
+    }
+    timeline.appendChild(slot);
+  }
 }
 
 function displayWeather(weather, precip, max, min) {
@@ -309,6 +367,7 @@ async function updateWeather() {
   if (weatherDate !== date) {
     weatherDate = date;
     displayWeather({ icon: '--', label: '--' }, '--', null, null);
+    renderWeatherTimeline();
   }
 
   try {
@@ -316,7 +375,7 @@ async function updateWeather() {
     const url = 'https://api.open-meteo.com/v1/forecast'
       + `?latitude=${latitude}&longitude=${longitude}`
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
-      + '&hourly=precipitation_probability'
+      + '&hourly=weather_code,precipitation_probability'
       + '&timezone=Asia%2FTokyo&forecast_days=1&models=best_match';
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -327,9 +386,13 @@ async function updateWeather() {
     const today = data.daily.time.indexOf(date);
     if (today === -1) throw new Error('今日の天気予報がありません');
 
-    const weather = WMO_WEATHER[data.daily.weather_code[today]] ?? { label: '不明', icon: '？' };
-    const precip = currentPrecip(data.hourly, date, Number(currentTime.slice(11, 13)));
+    const periods = forecastPeriods(data.hourly, date);
+    const fallback = WMO_WEATHER[data.daily.weather_code[today]] ?? { label: '不明', icon: '？' };
+    const weather = summarizeWeather(periods.flatMap(period => period.codes), fallback);
+    const probabilities = periods.map(period => period.probability).filter(Number.isFinite);
+    const precip = probabilities.length ? `最大${Math.max(...probabilities)}%` : '--';
     displayWeather(weather, precip, data.daily.temperature_2m_max[today], data.daily.temperature_2m_min[today]);
+    renderWeatherTimeline(periods);
   } catch (e) {
     console.warn('天気データ取得失敗:', e);
   }
@@ -344,6 +407,7 @@ async function init() {
   const y   = now.getFullYear();
 
   updateGarbage(now);
+  renderWeatherTimeline();
 
   await fetchHolidays(y);
   await fetchHolidays(y + 1);

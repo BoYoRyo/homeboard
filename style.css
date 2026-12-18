@@ -194,6 +194,36 @@ html, body {
   white-space: nowrap;
 }
 
+#weather-timeline {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  padding: 0 var(--px) clamp(10px, 1.6vh, 16px);
+  text-align: center;
+}
+
+.forecast-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-time,
+.forecast-precip {
+  font-size: clamp(10px, 1.4vw, 14px);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.forecast-icon {
+  font-size: clamp(20px, 3.4vw, 32px);
+  line-height: 1;
+  filter: grayscale(1);
+}
+
 /* ===========================
    月間カレンダー（左揃え、上に区切り線）
 =========================== */
@@ -220,7 +250,7 @@ html, body {
 #cal-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  grid-template-rows: auto repeat(6, clamp(22px, 3vh, 36px));
+  grid-template-rows: auto repeat(6, clamp(19px, 2.6vh, 32px));
   align-content: start;
   min-height: 0;
   gap: 1px 0;
@@ -353,6 +383,19 @@ html, body {
   color: var(--fg);
 }
 
+/* 縦画面では時計を残りの高さに合わせ、予定欄と重ならないようにする。 */
+@media (orientation: portrait), (max-width: 599px) {
+  #clock-block {
+    container-type: size;
+    min-height: 108px;
+  }
+
+  #clock-h,
+  #clock-m {
+    font-size: clamp(56px, min(25vh, 53cqh), 260px);
+  }
+}
+
 /* ===========================
    横画面（タブレット）
 =========================== */
@@ -408,11 +451,15 @@ html, body {
 
   #daily-info {
     margin-top: auto;
-    padding: 0 0 clamp(16px, 3vh, 32px);
+    padding: 0 0 clamp(8px, 1.6vh, 16px);
   }
 
   #weather-icon {
     font-size: clamp(30px, 4vw, 54px);
+  }
+
+  #weather-timeline {
+    padding: 0 2px clamp(12px, 2vh, 20px);
   }
 
   #calendar-block {
@@ -420,7 +467,7 @@ html, body {
   }
 
   #cal-grid {
-    grid-template-rows: auto repeat(6, clamp(24px, 6.2vh, 58px));
+    grid-template-rows: auto repeat(6, clamp(22px, 4.8vh, 46px));
     gap: 2px 0;
   }
 
