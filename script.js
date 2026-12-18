@@ -35,6 +35,7 @@ function updateClock() {
   document.getElementById('clock-h').textContent = pad(now.getHours());
   document.getElementById('clock-m').textContent = pad(now.getMinutes());
   updateGarbage(now);
+  updateForecastStates(now);
   const date = jstDateTime(now).slice(0, 10);
   if (weatherDate && weatherDate !== date) {
     updateWeather();
@@ -224,6 +225,7 @@ function forecastPeriods(hourly, date) {
     const codes = indexes.map(i => hourly.weather_code[i]).filter(code => Number.isInteger(code) && WMO_WEATHER[code]);
     const probabilities = indexes.map(i => hourly.precipitation_probability[i]).filter(Number.isFinite);
     return {
+      date,
       hour,
       codes,
       // 3時間内に雨・雪等が予想されていればアイコンに反映する。
@@ -264,6 +266,30 @@ function formatTemperature(value) {
   return Number.isFinite(value) ? `${Math.round(value)}°` : '--°';
 }
 
+function forecastSlotState(date, hour, now) {
+  const start = Date.parse(`${date}T${pad(hour)}:00:00+09:00`);
+  const end = start + 3 * 60 * 60 * 1000;
+  const current = now.getTime();
+
+  if (current >= end) return 'past';
+  if (current >= start) return 'current';
+  return 'future';
+}
+
+function updateForecastStates(now = new Date()) {
+  for (const slot of document.querySelectorAll('.forecast-slot[data-forecast-date]')) {
+    const state = forecastSlotState(slot.dataset.forecastDate, Number(slot.dataset.forecastHour), now);
+    if (slot.dataset.state === state) continue;
+
+    slot.dataset.state = state;
+    if (state === 'current') {
+      slot.setAttribute('aria-current', 'time');
+    } else {
+      slot.removeAttribute('aria-current');
+    }
+  }
+}
+
 function renderWeatherTimeline(periods = []) {
   const timeline = document.getElementById('weather-timeline');
   timeline.replaceChildren();
@@ -276,6 +302,10 @@ function renderWeatherTimeline(periods = []) {
     const temperature = formatTemperature(period?.temperature);
     const slot = document.createElement('div');
     slot.className = 'forecast-slot';
+    if (period?.date) {
+      slot.dataset.forecastDate = period.date;
+      slot.dataset.forecastHour = String(hour);
+    }
     slot.setAttribute('role', 'listitem');
     slot.title = `${hour}〜${hour + 3}時 ${weather.label}、${hour}時の気温${temperature}、降水確率最大${probability}`;
     slot.setAttribute('aria-label', slot.title);
@@ -293,6 +323,7 @@ function renderWeatherTimeline(periods = []) {
     }
     timeline.appendChild(slot);
   }
+  updateForecastStates();
 }
 
 function displayWeather(weather, precip, max, min) {
@@ -362,6 +393,9 @@ async function init() {
 
   // 1秒ごとに時計更新（秒は非表示だが正確な分変わりのため）
   setInterval(updateClock, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateForecastStates();
+  });
 
   // 毎時0分に祝日を更新（予定は30分間隔と日付変更時に更新）
   setInterval(() => {
