@@ -35,7 +35,13 @@ BASE       = 'https://timetreeapp.com/api/v1'
 UA         = 'web/2.1.0/en'
 CACHE_FILE = Path(__file__).parent / 'session_cache.json'
 PORT       = 3001
-STATIC_FILES = {'/': 'index.html', '/index.html': 'index.html', '/style.css': 'style.css', '/script.js': 'script.js'}
+STATIC_FILES = {
+    '/': 'index.html',
+    '/index.html': 'index.html',
+    '/style.css': 'style.css',
+    '/script.js': 'script.js',
+    '/garbage-calendar.js': 'garbage-calendar.js',
+}
 
 # レスポンスの in-memory キャッシュ（5分）
 _cache: dict = {'data': None, 'at': 0}

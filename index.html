@@ -22,22 +22,31 @@
       <div id="date-block">
         <span id="date-display">--月--日 (-)</span>
       </div>
+
     </div>
 
     <div id="info-panel">
-      <!-- 天気（今日のみ）-->
-      <div id="weather-block">
-        <div id="weather-left">
-          <span id="weather-icon">--</span>
-          <div id="weather-desc">
-            <span id="weather-label">--</span>
-            <span id="weather-precip">--%</span>
+      <div id="daily-info">
+        <!-- 天気（今日のみ）-->
+        <div id="weather-block">
+          <div id="weather-left">
+            <span id="weather-icon">--</span>
+            <div id="weather-desc">
+              <span id="weather-label">--</span>
+              <span id="weather-precip">--%</span>
+            </div>
+          </div>
+          <div id="weather-vsep"></div>
+          <div id="weather-minmax-stack">
+            <span id="weather-max">↑--°</span>
+            <span id="weather-min">↓--°</span>
           </div>
         </div>
-        <div id="weather-vsep"></div>
-        <div id="weather-minmax-stack">
-          <span id="weather-max">↑--°</span>
-          <span id="weather-min">↓--°</span>
+
+        <!-- 今日のゴミ出し -->
+        <div id="garbage-block">
+          <span id="garbage-label">今日のゴミ出し</span>
+          <span id="garbage-display">--</span>
         </div>
       </div>
 
@@ -59,6 +68,7 @@
     </div>
 
   </div>
+  <script src="garbage-calendar.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

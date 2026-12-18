@@ -38,6 +38,7 @@ function updateClock() {
   const now = new Date();
   document.getElementById('clock-h').textContent = pad(now.getHours());
   document.getElementById('clock-m').textContent = pad(now.getMinutes());
+  updateGarbage(now);
 }
 
 // ===========================
@@ -52,6 +53,29 @@ function updateDate() {
   const d   = now.getDate();
   const dow = DAYS_JP[now.getDay()];
   document.getElementById('date-display').textContent = `${m}月${d}日 (${dow})`;
+}
+
+// ===========================
+// 今日のゴミ出し（市の公式収集カレンダー）
+// ===========================
+
+let garbageDate = '';
+
+function updateGarbage(now = new Date()) {
+  const month = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+  const day = now.getDate();
+  const date = `${month}-${pad(day)}`;
+  if (date === garbageDate) return;
+  garbageDate = date;
+
+  const schedule = typeof GARBAGE_CALENDAR === 'undefined' ? undefined : GARBAGE_CALENDAR[month];
+  const items = schedule
+    ? Object.entries(schedule).filter(([, days]) => days.includes(day)).map(([name]) => name)
+    : [];
+
+  const display = document.getElementById('garbage-display');
+  display.textContent = schedule ? (items.join('・') || '収集なし') : '日程未登録';
+  display.classList.toggle('no-collection', items.length === 0);
 }
 
 // ===========================
@@ -264,6 +288,8 @@ async function updateWeather() {
 async function init() {
   const now = new Date();
   const y   = now.getFullYear();
+
+  updateGarbage(now);
 
   await fetchHolidays(y);
   await fetchHolidays(y + 1);
