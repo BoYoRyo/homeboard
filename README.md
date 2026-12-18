@@ -26,7 +26,7 @@
 
 - フロントエンド: 素の HTML / CSS / JS（フレームワークなし）
 - 祝日: [holidays-jp](https://holidays-jp.github.io/api/v1/)（無料・APIキー不要）
-- 天気: [Open-Meteo](https://api.open-meteo.com/)（無料・APIキー不要）
+- 天気: [Open-Meteo](https://open-meteo.com/en/docs)（東大和市役所付近の地点別予報、当日の最高・最低気温、現在の6時間帯の1時間ごとの最大降水確率）
 - 予定: TimeTree 内部 API（非公式・ローカルプロキシ経由）
 - ホスティング: Vercel（静的 + サーバーレス関数）
 

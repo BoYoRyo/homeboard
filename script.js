@@ -39,6 +39,9 @@ function updateClock() {
   document.getElementById('clock-h').textContent = pad(now.getHours());
   document.getElementById('clock-m').textContent = pad(now.getMinutes());
   updateGarbage(now);
+  if (weatherDate && weatherDate !== weatherDateTime(now).slice(0, 10)) {
+    updateWeather();
+  }
 }
 
 // ===========================
@@ -238,44 +241,95 @@ async function buildSchedule() {
 }
 
 // ===========================
-// 天気（tsukumijima 天気予報 API・気象庁データ）
+// 天気（Open-Meteo・東大和市の地点別予報）
 // ===========================
 
-const WEATHER_CITY = '130010'; // 東京
+// 東大和市役所付近。端末の位置情報許可は不要。
+const WEATHER_LOCATION = { latitude: 35.7453, longitude: 139.4267 };
+const WMO_WEATHER = {
+  0:  { label: '快晴', icon: '☀︎' },
+  1:  { label: '晴れ', icon: '☀︎' },
+  2:  { label: '晴れ時々曇り', icon: '⛅︎' },
+  3:  { label: '曇り', icon: '☁︎' },
+  45: { label: '霧', icon: '☁︎' },
+  48: { label: '霧', icon: '☁︎' },
+  51: { label: '小雨', icon: '☂︎' },
+  53: { label: '小雨', icon: '☂︎' },
+  55: { label: '小雨', icon: '☂︎' },
+  56: { label: '凍る霧雨', icon: '☂︎' },
+  57: { label: '凍る霧雨', icon: '☂︎' },
+  61: { label: '雨', icon: '☂︎' },
+  63: { label: '雨', icon: '☂︎' },
+  65: { label: '大雨', icon: '☂︎' },
+  66: { label: '凍る雨', icon: '☂︎' },
+  67: { label: '凍る雨', icon: '☂︎' },
+  71: { label: '雪', icon: '❄︎' },
+  73: { label: '雪', icon: '❄︎' },
+  75: { label: '大雪', icon: '❄︎' },
+  77: { label: '霰', icon: '❄︎' },
+  80: { label: 'にわか雨', icon: '☂︎' },
+  81: { label: 'にわか雨', icon: '☂︎' },
+  82: { label: '激しいにわか雨', icon: '☂︎' },
+  85: { label: 'にわか雪', icon: '❄︎' },
+  86: { label: 'にわか雪', icon: '❄︎' },
+  95: { label: '雷雨', icon: '⚡︎' },
+  96: { label: '雷雨（雹）', icon: '⚡︎' },
+  99: { label: '雷雨（雹）', icon: '⚡︎' },
+};
 
-function telopToIcon(telop) {
-  if (telop.includes('雷')) return '⚡︎';
-  if (telop.includes('雪')) return '❄︎';
-  if (telop.includes('雨')) return '☂︎';
-  if (telop.includes('曇') && telop.includes('晴')) return '⛅︎';
-  if (telop.includes('曇')) return '☁︎';
-  if (telop.includes('晴')) return '☀︎';
-  return '？';
+let weatherDate = '';
+
+function weatherDateTime(now = new Date()) {
+  // 日本標準時の日付・時間に揃える。
+  return new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString();
 }
 
-function currentPrecip(chanceOfRain) {
-  const h = new Date().getHours();
-  if (h < 6)  return chanceOfRain.T00_06;
-  if (h < 12) return chanceOfRain.T06_12;
-  if (h < 18) return chanceOfRain.T12_18;
-  return chanceOfRain.T18_24;
+function currentPrecip(hourly, date, hour) {
+  const startHour = Math.floor(hour / 6) * 6;
+  const start = hourly.time.indexOf(`${date}T${pad(startHour)}:00`);
+  if (start === -1) return '--';
+
+  const values = hourly.precipitation_probability.slice(start, start + 6).filter(Number.isFinite);
+  return values.length ? `${Math.max(...values)}%` : '--';
+}
+
+function displayWeather(weather, precip, max, min) {
+  const temperature = value => Number.isFinite(value) ? `${Math.round(value)}°` : '--°';
+  document.getElementById('weather-icon').textContent = weather.icon;
+  document.getElementById('weather-label').textContent = weather.label;
+  document.getElementById('weather-precip').textContent = precip;
+  document.getElementById('weather-max').textContent = `↑${temperature(max)}`;
+  document.getElementById('weather-min').textContent = `↓${temperature(min)}`;
 }
 
 async function updateWeather() {
+  const timestamp = weatherDateTime();
+  const date = timestamp.slice(0, 10);
+
+  if (weatherDate !== date) {
+    weatherDate = date;
+    displayWeather({ icon: '--', label: '--' }, '--', null, null);
+  }
+
   try {
-    const res  = await fetch(`https://weather.tsukumijima.net/api/forecast/city/${WEATHER_CITY}`);
+    const { latitude, longitude } = WEATHER_LOCATION;
+    const url = 'https://api.open-meteo.com/v1/forecast'
+      + `?latitude=${latitude}&longitude=${longitude}`
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min'
+      + '&hourly=precipitation_probability'
+      + '&timezone=Asia%2FTokyo&forecast_days=1&models=best_match';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const today = data.forecasts[0];
+    // 日付が変わってから到着した前日のレスポンスは表示しない。
+    const currentTime = weatherDateTime();
+    if (currentTime.slice(0, 10) !== date) return;
+    const today = data.daily.time.indexOf(date);
+    if (today === -1) throw new Error('今日の天気予報がありません');
 
-    const precip = currentPrecip(today.chanceOfRain);
-    const max    = today.temperature.max?.celsius;
-    const min    = today.temperature.min?.celsius ?? data.forecasts[1]?.temperature.min?.celsius;
-
-    document.getElementById('weather-icon').textContent   = telopToIcon(today.telop);
-    document.getElementById('weather-label').textContent  = today.telop;
-    document.getElementById('weather-precip').textContent = precip !== '--%' ? precip : '--';
-    document.getElementById('weather-max').textContent    = max ? `↑${max}°` : '↑--°';
-    document.getElementById('weather-min').textContent    = min ? `↓${min}°` : '↓--°';
+    const weather = WMO_WEATHER[data.daily.weather_code[today]] ?? { label: '不明', icon: '？' };
+    const precip = currentPrecip(data.hourly, date, Number(currentTime.slice(11, 13)));
+    displayWeather(weather, precip, data.daily.temperature_2m_max[today], data.daily.temperature_2m_min[today]);
   } catch (e) {
     console.warn('天気データ取得失敗:', e);
   }

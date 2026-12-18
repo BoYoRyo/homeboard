@@ -22,6 +22,7 @@ from datetime import datetime, date, timezone, timedelta
 from pathlib import Path
 
 JST = timezone(timedelta(hours=9))
+mimetypes.add_type('font/woff2', '.woff2')
 
 # ── 環境変数から読み込み（ファイルには保存しない）─────────
 
@@ -41,6 +42,7 @@ STATIC_FILES = {
     '/style.css': 'style.css',
     '/script.js': 'script.js',
     '/garbage-calendar.js': 'garbage-calendar.js',
+    '/assets/clock-roboto-thin.woff2': 'assets/clock-roboto-thin.woff2',
 }
 
 # レスポンスの in-memory キャッシュ（5分）
@@ -170,8 +172,10 @@ class Handler(BaseHTTPRequestHandler):
             file_path = Path(__file__).parent / STATIC_FILES[path]
             payload = file_path.read_bytes()
             content_type = mimetypes.guess_type(file_path.name)[0] or 'application/octet-stream'
+            if content_type.startswith('text/') or content_type == 'application/javascript':
+                content_type += '; charset=utf-8'
             self.send_response(200)
-            self.send_header('Content-Type', f'{content_type}; charset=utf-8')
+            self.send_header('Content-Type', content_type)
             self.send_header('Cache-Control', 'no-store')
             self.end_headers()
             self.wfile.write(payload)
